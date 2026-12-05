@@ -6,15 +6,15 @@ import { Card, SectionHeading } from "@/components/ui";
 const ARCHITECTURE = [
   {
     title: "1 · Corpus",
-    body: "Every section of the Community Guidelines — Safety & Civility, Mental & Behavioral Health, Sensitive & Mature Themes, Integrity & Authenticity, Regulated & Commercial Activities, Privacy & Security, plus moderation, enforcement and the eight community principles — is embedded in the bundle and searchable offline.",
+    body: "A compact set of locally stored topic summaries and examples is searchable offline. It is not the full official Community Guidelines and should be checked against the linked source.",
   },
   {
-    title: "2 · Classifiers",
-    body: "A weighted policy lexicon, a set of high-precision personal-data detectors, link heuristics and a computer-vision pass over sampled video frames. Each signal maps back to a named guideline rule.",
+    title: "2 · Local checks",
+    body: "Small phrase-pattern checks, URL parsing and basic local video measurements. These are heuristics, not trained classifiers or content recognition, and can miss violations or flag harmless material.",
   },
   {
     title: "3 · Verdict",
-    body: "Findings are weighted by severity and confidence, then rolled into one decision: remove, age-restrict, FYF-ineligible, label-required, or clear — with the reasoning and the official source for every match.",
+    body: "A rough signal score groups possible matches into a result with caveats and links to the official source. It is not an enforcement decision or a prediction of TikTok moderation.",
   },
 ];
 
@@ -36,22 +36,18 @@ export default function AboutView() {
           PolicyGuard · offline compliance scanner
         </p>
         <h2 className="mt-2 text-2xl font-semibold tracking-tight text-white sm:text-3xl">
-          Check a post against the <span className="grad-text">whole Community Guidelines</span> before
+          Review a post with <span className="grad-text">local policy heuristics</span> before
           you publish it.
         </h2>
         <p className="mt-3 max-w-3xl text-sm leading-relaxed text-white/60">
-          PolicyGuard ships the official TikTok Community Guidelines ({GUIDELINE_META.released}, effective{" "}
-          {GUIDELINE_META.effective}) inside the app. It runs two inference paths on your machine —
-          a deterministic policy classifier and, when the browser exposes one, an on-device language
-          model — and returns an explainable verdict with the rule behind every finding. No upload, no
-          account, no network call.
+          PolicyGuard includes a small, locally bundled set of policy summaries and heuristic checks. It does not contain the full official TikTok Community Guidelines, and it does not include a trained AI model. Text and local video checks run on this device; optional public video metadata fetching is an online request. The summaries are not versioned or authoritative—review the current linked source before making decisions.
         </p>
         <div className="mt-5 grid gap-3 sm:grid-cols-4">
           {[
-            { label: "Guideline sections", value: GUIDELINE_SECTIONS.length },
-            { label: "Named policies", value: ALL_POLICIES.length },
-            { label: "Enforceable rules", value: totalRules },
-            { label: "Classifier patterns", value: RULE_DEFINITIONS.length },
+            { label: "Topic groups", value: GUIDELINE_SECTIONS.length },
+            { label: "Policy summaries", value: ALL_POLICIES.length },
+            { label: "Reference notes", value: totalRules },
+            { label: "Pattern families", value: RULE_DEFINITIONS.length },
           ].map((stat) => (
             <div key={stat.label} className="rounded-xl border border-white/8 bg-white/3 p-3">
               <p className="text-2xl font-bold tabular-nums text-white">{stat.value}</p>
@@ -73,6 +69,17 @@ export default function AboutView() {
         </div>
       </div>
 
+      <Card className="border-mint/20 bg-mint/[0.04] p-5">
+        <SectionHeading
+          eyebrow="Installable web app"
+          title="Use PolicyGuard offline"
+          description="Open this app once while online to cache its app shell, then install it from the browser menu or use the Install app button when available. After installation, the scanner, bundled summaries, and saved history work offline."
+        />
+        <p className="text-[12px] leading-relaxed text-white/50">
+          Offline scans never fetch platform metadata or video content. Metadata and thumbnail requests only happen if you explicitly choose the online metadata action while connected. The external official-guidelines link requires internet access.
+        </p>
+      </Card>
+
       <div className="grid gap-4 lg:grid-cols-2">
         <Card className="p-5">
           <SectionHeading eyebrow="Model card" title={GUARD_MODEL_CARD.name} />
@@ -82,7 +89,7 @@ export default function AboutView() {
               ["Parameters", GUARD_MODEL_CARD.parameters],
               ["Training data", GUARD_MODEL_CARD.training],
               ["Runtime", GUARD_MODEL_CARD.runtime],
-              ["Community principles", `${GUIDELINE_PRINCIPLES.length} principles encoded in the corpus`],
+              ["Reference principles", `${GUIDELINE_PRINCIPLES.length} general summaries`],
             ].map(([k, v]) => (
               <div key={k} className="flex flex-col gap-0.5 border-b border-white/6 pb-2 sm:flex-row sm:gap-4">
                 <dt className="w-40 shrink-0 text-white/45">{k}</dt>
@@ -97,9 +104,9 @@ export default function AboutView() {
           <ul className="space-y-2.5">
             {[
               "It cannot read intent. A phrase can be news, education, irony or a threat — always judge the context yourself.",
-              "Visual heuristics are proxies. Skin-tone, darkness and colourfulness measurements are screening tools, not proofs of nudity or gore.",
+              "Video checks only measure duration, frame dimensions and average brightness. They do not interpret the visual content or inspect audio.",
               "It does not detect copyright infringement, deepfake artefacts inside pixels, or whether a voice was cloned.",
-              "Link and video-link scans never watch the video. For YouTube and Twitch the most it can read is the public title, creator name and one thumbnail.",
+              "Link and video-link scans never watch the video. If a provider permits it, the app may read public title/creator metadata and a thumbnail; it also checks any caption or transcript you supply.",
               "Regional rules differ. TikTok applies these guidelines differently depending on the country and its cultural context.",
               "It is not affiliated with TikTok or ByteDance and it is not a moderation decision. Always verify against the official text.",
             ].map((item) => (
@@ -124,14 +131,14 @@ export default function AboutView() {
         <SectionHeading
           eyebrow="Privacy"
           title="What leaves this device"
-          description="The service worker caches the app shell so it keeps working with no connection."
+          description="The installed web app and desktop bundle run locally. Public metadata and thumbnail fetching are optional and need an internet connection."
         />
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {[
             { t: "Your media", d: "Videos are decoded with the browser's own media pipeline and measured on a canvas. No upload endpoint exists." },
-            { t: "Your text", d: "Captions and transcripts are matched against an embedded lexicon. Nothing is transmitted." },
+            { t: "Your text", d: "Captions and any transcript you paste are checked locally with phrase patterns; their raw text is not sent to a server." },
             { t: "Your history", d: "Scan results live in localStorage on this device and can be cleared at any time." },
-            { t: "The one exception", d: "Fetching YouTube or Twitch info issues a single GET for public oEmbed metadata. It is opt-in, shown as online, and never carries your video or account." },
+            { t: "Optional online request", d: "The video URL is sent to its platform's public metadata endpoint when you opt in. CORS may block it. Local video, caption and account data are not uploaded." },
           ].map((item) => (
             <div key={item.t} className="rounded-xl border border-white/8 bg-white/3 p-4">
               <p className="text-sm font-semibold text-white">{item.t}</p>

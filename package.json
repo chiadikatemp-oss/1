@@ -5,7 +5,9 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "vite build",
+    "typecheck": "tsc --noEmit",
+    "test": "node scripts/test-logic.mjs && node scripts/test-offline.mjs",
+    "build": "npm run test && npm run typecheck && vite build",
     "preview": "vite preview",
     "desktop": "npm run build && electron .",
     "build:windows": "npm run build && electron-builder --win portable --x64 --config electron-builder.yml"
@@ -22,15 +24,14 @@
     "@types/react": "19.2.7",
     "@types/react-dom": "19.2.3",
     "@vitejs/plugin-react": "5.1.1",
-    "electron": "^35.7.5",
+    "electron": "45.6.1",
     "electron-builder": "^26.0.12",
-    "resedit": "^3.1.1",
     "tailwindcss": "4.1.17",
     "typescript": "5.9.3",
     "vite": "7.3.7",
     "vite-plugin-singlefile": "2.3.0"
   },
-  "main": "electron/main.cjs",
+  "main": "main.cjs",
   "description": "Offline TikTok Community Guidelines scanner for local media and links",
   "author": "PolicyGuard"
 }

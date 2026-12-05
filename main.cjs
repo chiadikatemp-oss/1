@@ -3,7 +3,7 @@ const path = require("node:path");
 const { pathToFileURL } = require("node:url");
 
 const APP_ID = "com.policyguard.offline";
-const APP_ROOT = path.join(__dirname, "..");
+const APP_ROOT = __dirname;
 /** Set only by the desktop smoke test: where the screenshots are written. */
 const SMOKE_OUT = process.env.POLICYGUARD_SMOKE_OUT || "";
 
@@ -47,7 +47,6 @@ function createWindow() {
     minWidth: 900,
     minHeight: 600,
     backgroundColor: "#06060b",
-    icon: path.join(APP_ROOT, "dist", "icon-512.png"),
     autoHideMenuBar: true,
     webPreferences: {
       nodeIntegration: false,

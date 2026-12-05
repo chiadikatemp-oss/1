@@ -1,34 +1,36 @@
 # PolicyGuard Desktop
 
-PolicyGuard checks local videos, captions, and links against an embedded copy of TikTok's Community Guidelines. The desktop version wraps the same interface in Electron and does not need a server.
+PolicyGuard is an Electron desktop shell around a small set of local text/link heuristics and basic video measurements. It is independent of TikTok and is not an official moderation decision. The bundled guideline material consists of concise topic summaries, not a complete or verbatim copy of TikTok's Community Guidelines; consult the linked official text before making decisions.
 
-## Windows download
+## Build the Windows app
 
-The built 64-bit Windows app is `release/PolicyGuard-Offline-1.0.0-x64.exe`. It is a single portable file: copy it to a Windows 10 or 11 machine and double-click it. There is no installer and it does not ask for administrator rights. It unpacks to a temporary folder on first launch, so the window takes a few seconds to appear.
-
-The file is not code-signed, so Windows SmartScreen may show "Windows protected your PC". Choose **More info → Run anyway**. This is expected for an unsigned build and is not a sign of a damaged file.
-
-## Build it yourself
+Use Node.js 22.12 or newer (or Node.js 20.19+) and npm. From the repository root:
 
 ```sh
-npm install
+npm ci
 npm run build:windows
 ```
 
-The command compiles the React app and packages the portable `.exe` into `release/`. To run the desktop app on your development machine use `npm run desktop`; for browser development use `npm run dev`.
+The command type-checks the TypeScript, builds the single-file React interface, and packages a 64-bit portable Windows executable in `release/` (normally `release/PolicyGuard-Offline-1.0.0-x64.exe`). `npm run desktop` builds the interface and opens it with Electron on the development machine. For browser development, use `npm run dev`.
 
-`build/afterPack.mjs` runs during packaging. It gives the executable the app icon and version details and hardens Electron's fuses (ASAR integrity validation on, Node escape hatches off) without needing Wine, so the build works on Linux, macOS and Windows.
+Electron's install step downloads its platform runtime. Building the Windows target therefore requires access to the Electron release download as well as npm. The executable is unsigned; Windows SmartScreen may display a warning. Only run binaries you built yourself or trust.
 
-## What was verified
+## Development checks
 
-- The packaged Windows layout: 64-bit GUI executable, the app's icon and version details, the embedded ASAR integrity hash matching the bundle, the hardened fuse wire, every Electron runtime file, and a valid NSIS payload in the portable launcher.
-- The same packaged app, built for Linux from the same sources and hook, was started under Electron with ASAR integrity validation enabled and driven through the real interface: caption scan, link scan, YouTube link recognition, Guidelines, History and About all passed, and scan results were saved to local storage.
-- The Windows `.exe` itself could not be executed: this project is built on Linux, and the official Electron binary crashes under the available Wine version before any app code runs, which is a Wine limitation.
+```sh
+npm ci
+npm run test
+npm run typecheck
+npm run build
+```
 
-## Offline and online modes
+The Vite build produces a self-contained `dist/index.html` plus a service worker, manifest, and app icon. On a secure web origin (HTTPS, or localhost), open it once online and install it from the browser to cache the app shell for offline use. The Electron main process is `main.cjs`; its window uses a local file URL and works offline without service workers.
 
-- Local-video, caption, link and offline YouTube/Twitch link analysis run on your device without uploading the file or text.
-- **Fetch video info online** is an optional request for public title, author and thumbnail metadata. It needs a connection and does not download or analyse the full video.
-- Spoken content is only checked if you paste a transcript. A clear result is not proof that a video complies with TikTok's rules.
+## What the app does—and does not do
 
-This application is independent of TikTok and is not an official moderation decision.
+- Text checks use a small set of phrase patterns. Link checks parse the supplied address and flag a few suspicious patterns; they do not visit or reputation-check the destination.
+- Local-video checks decode a few frames to measure dimensions and average brightness. They do **not** recognize objects, people, nudity, violence, or audio.
+- YouTube, Twitch and TikTok URL shapes are parsed locally. Offline scans use the URL and supplied text only. If you explicitly choose online metadata, the public video URL is sent to its platform; browser CORS or provider rules may block the request. The app never downloads the video itself.
+- The installable web app caches its interface, bundled policy summaries, and icon on first online visit. After installation, local text, URL, and video-file checks plus saved history work offline. Official source links and explicitly requested provider metadata need internet access.
+- Scan history and settings are stored in the app's local browser storage. Local text and video content are not uploaded.
+- There is no trained classifier or on-device language model bundled. Automated results can be wrong or incomplete and must not be treated as TikTok's moderation outcome.
