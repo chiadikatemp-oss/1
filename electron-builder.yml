@@ -1,0 +1,23 @@
+appId: com.policyguard.offline
+productName: PolicyGuard
+artifactName: PolicyGuard-Offline-${version}-${arch}.${ext}
+afterPack: build/afterPack.mjs
+directories:
+  output: release
+  buildResources: build
+files:
+  - dist/**/*
+  - electron/*.cjs
+  - package.json
+asar: true
+win:
+  icon: build/icon.ico
+  target:
+    - target: portable
+      arch:
+        - x64
+  # Wine is not available where this project is packaged, so rcedit cannot run.
+  # build/afterPack.mjs applies the icon and version details instead.
+  signAndEditExecutable: false
+portable:
+  requestExecutionLevel: user
