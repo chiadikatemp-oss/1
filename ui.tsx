@@ -48,7 +48,7 @@ export function SectionHeading({
 
 const SEVERITY_STYLE: Record<RuleSeverity, { label: string; cls: string; dot: string }> = {
   "not-allowed": {
-    label: "Not allowed",
+    label: "Potential violation signal",
     cls: "border-rosepop/40 bg-rosepop/12 text-rosepop",
     dot: "bg-rosepop",
   },

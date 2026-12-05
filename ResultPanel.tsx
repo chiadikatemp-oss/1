@@ -138,7 +138,7 @@ export default function ResultPanel({
         <SectionHeading
           eyebrow={`${result.findings.length} finding${result.findings.length === 1 ? "" : "s"}`}
           title="Rule matches"
-          description="Each finding points back to the exact Community Guidelines rule it came from."
+          description="Each match points to a related policy topic. These heuristic matches are not verbatim rules or authoritative moderation outcomes."
         />
         {result.findings.length === 0 ? (
           <p className="rounded-xl border border-lime/25 bg-lime/8 p-4 text-sm text-lime/90">
@@ -185,8 +185,8 @@ export default function ResultPanel({
         <div className="space-y-4">
           <Card className="p-5">
             <SectionHeading
-              eyebrow="Second opinion"
-              title="On-device semantic review"
+              eyebrow="Optional model"
+              title="On-device review unavailable"
               description={aiInfo.detail}
             />
             <div className="flex flex-wrap items-center gap-2">
@@ -208,7 +208,7 @@ export default function ResultPanel({
                   ? "Model: ready"
                   : aiInfo.status === "downloadable"
                     ? "Model: downloadable by the browser"
-                    : "Model: embedded classifier only"}
+                    : "Model: not included in this build"}
               </span>
             </div>
             {aiOutcome?.ok ? (

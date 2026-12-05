@@ -24,7 +24,7 @@ function highlight(text: string, query: string) {
   if (!terms.length) return text;
   const re = new RegExp(`(${terms.join("|")})`, "gi");
   return text.split(re).map((part, i) =>
-    re.test(part) && i % 2 === 1 ? (
+    i % 2 === 1 ? (
       <mark key={i} className="rounded bg-mint/25 px-0.5 text-mint">
         {part}
       </mark>
@@ -97,7 +97,7 @@ export default function GuidelinesBrowser({ focusPolicyId, onFocusHandled, onTes
       <aside className="lg:sticky lg:top-24 lg:self-start">
         <Card className="p-4">
           <label className="mb-1.5 block text-[11px] font-semibold uppercase tracking-[0.18em] text-white/45">
-            Search the guidelines
+            Search topic summaries
           </label>
           <div className="relative">
             <svg
@@ -118,7 +118,7 @@ export default function GuidelinesBrowser({ focusPolicyId, onFocusHandled, onTes
             />
           </div>
           <p className="mt-2 text-[11px] text-white/40">
-            {query ? `${totalHits} rules match` : `${GUIDELINE_SECTIONS.length} sections · offline copy`}
+            {query ? `${totalHits} topic summaries match` : `${GUIDELINE_SECTIONS.length} topic groups · local reference`}
           </p>
           <nav className="mt-3 space-y-1">
             {GUIDELINE_SECTIONS.map((s) => (
@@ -148,8 +148,7 @@ export default function GuidelinesBrowser({ focusPolicyId, onFocusHandled, onTes
             Source of truth
           </p>
           <p className="mt-2 text-xs leading-relaxed text-white/55">
-            {GUIDELINE_META.title} — released {GUIDELINE_META.released}, effective{" "}
-            {GUIDELINE_META.effective}.
+            {GUIDELINE_META.title}. {GUIDELINE_META.note}
           </p>
           <a
             href={GUIDELINE_META.source}
@@ -378,7 +377,7 @@ export default function GuidelinesBrowser({ focusPolicyId, onFocusHandled, onTes
             <div>
               <h3 className="text-lg font-semibold tracking-tight text-white">Community Principles</h3>
               <p className="text-xs text-white/45">
-                The eight principles that guide how the rules are written and enforced.
+                General reference principles for considering context and safety; consult the official text for the authoritative policy.
               </p>
             </div>
           </div>

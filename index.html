@@ -4,17 +4,18 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="theme-color" content="#06060b" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="PolicyGuard" />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="icon" href="./icons/icon.svg" type="image/svg+xml" />
     <meta
       name="description"
-      content="PolicyGuard — an offline scanner that checks a local video, link, caption or transcript against the official TikTok Community Guidelines, entirely on your device."
+      content="PolicyGuard — local phrase, link and basic video heuristics with references to TikTok Community Guidelines. Informational only; not an official moderation tool."
     />
-    <link rel="manifest" href="./manifest.webmanifest" />
-    <link rel="icon" type="image/png" href="./icon-512.png" />
-    <link rel="apple-touch-icon" href="./icon-512.png" />
-    <title>PolicyGuard · Offline TikTok Community Guidelines Scanner</title>
+    <title>PolicyGuard · Local policy screening</title>
   </head>
   <body>
     <div id="root"></div>
-    <script type="module" src="/src/main.tsx"></script>
+    <script type="module" src="./main.tsx"></script>
   </body>
 </html>

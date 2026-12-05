@@ -19,8 +19,14 @@ import {
 import type { ScanResult } from "@/lib/types";
 import { cn } from "@/utils/cn";
 import type { PolicyRule } from "@/data/guidelines";
+import { getPolicyTestPhrase } from "@/data/rules";
 
 type Tab = "guidelines" | "scanner" | "history" | "about";
+
+interface DeferredInstallPrompt extends Event {
+  prompt: () => Promise<void>;
+  userChoice: Promise<{ outcome: "accepted" | "dismissed"; platform: string }>;
+}
 
 const TABS: { id: Tab; label: string; icon: ReactNode }[] = [
   {
@@ -79,6 +85,7 @@ export default function App() {
   const [online, setOnline] = useState(
     typeof navigator === "undefined" ? true : navigator.onLine,
   );
+  const [installPrompt, setInstallPrompt] = useState<DeferredInstallPrompt | null>(null);
 
   useEffect(() => {
     setSettings(loadSettings());
@@ -91,11 +98,32 @@ export default function App() {
       setTab(tabParam);
     }
     const modeParam = params.get("mode");
-    if (modeParam === "video" || modeParam === "link" || modeParam === "text") {
+    if (modeParam === "video" || modeParam === "platform" || modeParam === "link" || modeParam === "text") {
       setInitialMode(modeParam);
       setTab("scanner");
     }
   }, []);
+
+  useEffect(() => {
+    const onInstallPrompt = (event: Event) => {
+      event.preventDefault();
+      setInstallPrompt(event as DeferredInstallPrompt);
+    };
+    const onInstalled = () => setInstallPrompt(null);
+    window.addEventListener("beforeinstallprompt", onInstallPrompt);
+    window.addEventListener("appinstalled", onInstalled);
+    return () => {
+      window.removeEventListener("beforeinstallprompt", onInstallPrompt);
+      window.removeEventListener("appinstalled", onInstalled);
+    };
+  }, []);
+
+  const installApp = async () => {
+    if (!installPrompt) return;
+    await installPrompt.prompt();
+    await installPrompt.userChoice;
+    setInstallPrompt(null);
+  };
 
   useEffect(() => {
     const on = () => setOnline(true);
@@ -129,16 +157,16 @@ export default function App() {
   }, []);
 
   const testPolicy = useCallback((policy: PolicyRule) => {
-    const sample = policy.notAllowed[0] ?? policy.summary;
+    const sample = getPolicyTestPhrase(policy.id) ?? policy.notAllowed[0] ?? policy.summary;
     setPrefill({ caption: sample, hashtags: "" });
     setTab("scanner");
     window.scrollTo({ top: 0, behavior: "smooth" });
   }, []);
 
   const engineLabel = useMemo(() => {
-    if (aiInfo.status === "available") return "GuardModel + on-device LLM";
-    if (aiInfo.status === "downloadable") return "GuardModel (LLM downloadable)";
-    return "GuardModel · embedded";
+    if (aiInfo.status === "available") return "On-device model";
+    if (aiInfo.status === "downloadable") return "Model downloadable";
+    return "Local heuristics";
   }, [aiInfo.status]);
 
   return (
@@ -159,7 +187,7 @@ export default function App() {
             <span>
               <span className="block text-[15px] font-bold tracking-tight text-white">PolicyGuard</span>
               <span className="block text-[11px] text-white/45">
-                Offline Community Guidelines scanner
+                Local policy heuristics · informational only
               </span>
             </span>
           </button>
@@ -202,6 +230,15 @@ export default function App() {
             >
               {engineLabel}
             </span>
+            {installPrompt ? (
+              <button
+                type="button"
+                onClick={() => void installApp()}
+                className="rounded-lg border border-mint/35 bg-mint/10 px-2.5 py-1.5 text-[11px] font-semibold text-mint transition hover:bg-mint/20"
+              >
+                Install app
+              </button>
+            ) : null}
             <button
               type="button"
               onClick={() => setShowSettings((v) => !v)}
@@ -261,7 +298,7 @@ export default function App() {
                     ))}
                   </div>
                   <p className="mt-1.5 text-[11px] leading-relaxed text-white/40">
-                    Changes the confidence a match needs before it changes the verdict.
+                    Shifts the illustrative score slightly; it does not change which phrases are matched.
                   </p>
                 </div>
                 <Toggle
@@ -280,23 +317,18 @@ export default function App() {
               <div className="space-y-3">
                 <div className="rounded-xl border border-white/8 bg-white/3 p-3">
                   <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-white/45">
-                    Inference engines
+                    Local analysis
                   </p>
                   <p className="mt-2 text-[12px] leading-relaxed text-white/60">
-                    <span className="font-semibold text-white">GuardModel</span> — the embedded
-                    classifier. Always on, fully offline.
+                    <span className="font-semibold text-white">Phrase and URL heuristics</span> — no trained classifier is bundled.
                   </p>
                   <p className="mt-1.5 text-[12px] leading-relaxed text-white/60">
-                    <span className="font-semibold text-white">Browser on-device model</span> —{" "}
                     {aiInfo.detail}
                   </p>
                 </div>
-                <Toggle
-                  checked={settings.useBrowserModel}
-                  onChange={(v) => updateSettings({ useBrowserModel: v })}
-                  label="Offer a second opinion from the on-device model"
-                  description="When the browser exposes an on-device language model, the Scanner can run a semantic review over the same guideline corpus."
-                />
+                <p className="rounded-xl border border-white/8 bg-white/3 p-3 text-[12px] leading-relaxed text-white/55">
+                  On-device model review is not included in this build.
+                </p>
               </div>
             </div>
           </Card>
@@ -339,8 +371,8 @@ export default function App() {
         <div className="mx-auto max-w-7xl space-y-2 text-[11px] leading-relaxed text-white/35">
           <p>
             PolicyGuard is an independent offline tool. It is not affiliated with, endorsed by or
-            connected to TikTok or ByteDance. The Community Guidelines text referenced here is the
-            official public policy — always read it on tiktok.com before publishing.
+            connected to TikTok or ByteDance. The bundled policy summaries are not official policy
+            text — always read the source on tiktok.com before publishing.
           </p>
           <p>
             Automated analysis cannot determine context or intent. Treat the output as decision

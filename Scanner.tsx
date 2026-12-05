@@ -1,11 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { buildScanResult, formatBytes } from "@/lib/analyze";
 import { analyseUrl } from "@/lib/urlScan";
-import { scanText } from "@/lib/textScan";
+import { redactContactDetails, scanText } from "@/lib/textScan";
 import { analyseVideoFile } from "@/lib/videoScan";
 import {
   analyseThumbnail,
-  buildPlatformFindings,
   buildPlatformSignals,
   detectPlatformVideo,
   fetchVideoMeta,
@@ -100,7 +99,7 @@ export default function Scanner({
   const [showAdvanced, setShowAdvanced] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
 
-  /* platform (YouTube / Twitch) state */
+  /* supported video platform link state */
   const [platformUrl, setPlatformUrl] = useState("");
   const [platformRef, setPlatformRef] = useState<PlatformVideoRef | null>(null);
   const [meta, setMeta] = useState<VideoMeta | null>(null);
@@ -147,7 +146,7 @@ export default function Scanner({
         setStage(s);
         setProgress(pct);
       });
-      setStage("Running the policy classifier");
+      setStage("Checking local heuristic patterns");
       setProgress(86);
       const text = scanText({ caption, hashtags, transcript });
       const scan = buildScanResult({
@@ -190,10 +189,10 @@ export default function Scanner({
     await new Promise((resolve) => window.setTimeout(resolve, 90));
     try {
       const link = analyseUrl(input);
-      setStage("Running the policy classifier");
+      setStage("Checking local heuristic patterns");
       setProgress(70);
       await new Promise((resolve) => window.setTimeout(resolve, 90));
-      const text = caption.trim() ? scanText({ caption, hashtags }) : null;
+      const text = caption.trim() || hashtags.trim() ? scanText({ caption, hashtags }) : null;
       const title =
         link.parsed?.isTiktok && link.parsed.tiktokHandle
           ? `tiktok.com/@${link.parsed.tiktokHandle}`
@@ -227,7 +226,7 @@ export default function Scanner({
     }
   };
 
-  /* ---------------- YouTube / Twitch ---------------- */
+  /* ---------------- YouTube / Twitch / TikTok ---------------- */
 
   const resetPlatform = () => {
     setPlatformRef(null);
@@ -243,11 +242,13 @@ export default function Scanner({
   const handlePlatformInput = (value: string) => {
     setPlatformUrl(value);
     const detected = value.trim() ? detectPlatformVideo(value) : null;
-    setPlatformRef((prev) => (prev?.canonicalUrl === detected?.canonicalUrl ? prev : detected));
-    if (!detected && value.trim().length > 8) {
+    if (platformRef?.canonicalUrl !== detected?.canonicalUrl) {
+      setPlatformRef(detected);
       setMeta(null);
+      setFetchOutcome(null);
       setThumbnail(null);
       setThumbSrc(null);
+      setResult(null);
     }
   };
 
@@ -275,17 +276,22 @@ export default function Scanner({
 
     let localMeta = meta;
     let localThumb = thumbnail;
+    let localFetchOutcome: FetchOutcome | null = null;
+    setFetchOutcome(null);
 
     if (online) {
       if (!navigator.onLine) {
         setError(
           "You are offline right now, so the metadata fetch cannot run. The offline link analysis will still complete.",
         );
+        localMeta = null;
+        localThumb = null;
       } else {
         setStage("Fetching public video info (one request)");
         setProgress(30);
         await new Promise((r) => window.setTimeout(r, 80));
         const outcome = await fetchVideoMeta(ref);
+        localFetchOutcome = outcome;
         setFetchOutcome(outcome);
         if (outcome.meta) {
           localMeta = outcome.meta;
@@ -312,7 +318,7 @@ export default function Scanner({
     }
 
     try {
-      setStage("Running the policy classifier");
+      setStage("Checking local heuristic patterns");
       setProgress(online ? 82 : 60);
       await new Promise((r) => window.setTimeout(r, 80));
 
@@ -321,22 +327,17 @@ export default function Scanner({
       const fetchedText = localMeta?.title || localMeta?.author
         ? [localMeta?.title ?? "", localMeta?.author ?? ""].filter(Boolean).join(" \n ")
         : "";
+      const textToCheck = [fetchedText, caption].filter(Boolean).join(" \n ");
+      const hasTextToCheck = Boolean(textToCheck.trim() || hashtags.trim() || transcript.trim());
       const textResult = scanText({
-        caption: fetchedText || caption,
+        caption: textToCheck,
         hashtags,
         transcript,
       });
 
-      const platformFindings = buildPlatformFindings({
-        ref,
-        meta: localMeta ?? undefined,
-        thumbnail: localThumb ?? undefined,
-      });
-
       const allFindings = [
-        ...platformFindings,
         ...link.findings,
-        ...(fetchedText ? textResult.findings : []),
+        ...(hasTextToCheck ? textResult.findings : []),
       ];
 
       const scan = buildScanResult({
@@ -347,7 +348,7 @@ export default function Scanner({
         subtitle: [
           ref.canonicalUrl,
           localMeta?.author ? `by ${localMeta.author}` : null,
-          online ? "metadata fetched" : "offline link analysis",
+          online ? (localMeta ? "public metadata fetched" : "metadata unavailable") : "offline link analysis",
         ]
           .filter(Boolean)
           .join(" · "),
@@ -355,13 +356,13 @@ export default function Scanner({
         signals: [
           ...buildPlatformSignals(ref, localMeta ?? undefined, localThumb ?? undefined, online),
           ...link.signals,
-          ...(fetchedText ? textResult.signals : []),
+          ...(hasTextToCheck ? textResult.signals : []),
         ],
         notes: [
           ...platformNotes(ref, localMeta ?? undefined, online),
-          ...(fetchOutcome && !fetchOutcome.ok && online ? [fetchOutcome.error ?? ""] : []),
+          ...(localFetchOutcome && !localFetchOutcome.ok ? [localFetchOutcome.error ?? ""] : []),
           ...link.notes,
-          ...textResult.notes,
+          ...(hasTextToCheck ? textResult.notes : []),
         ].filter(Boolean),
         strictness: settings.strictness,
         includeAdvisories: settings.includeAdvisories,
@@ -388,13 +389,13 @@ export default function Scanner({
     setError(null);
     setResult(null);
     setAiOutcome(null);
-    setStage("Running the policy classifier");
+    setStage("Checking local heuristic patterns");
     setProgress(60);
     try {
       const text = scanText({ caption, hashtags, transcript });
       const scan = buildScanResult({
         kind: "text",
-        title: caption.trim().slice(0, 70) || "Caption & hashtag analysis",
+        title: redactContactDetails(caption.trim()).slice(0, 70) || "Caption & hashtag analysis",
         subtitle: [caption.trim() && "caption", hashtags.trim() && "hashtags", transcript.trim() && "transcript"]
           .filter(Boolean)
           .join(" + "),
@@ -434,8 +435,8 @@ export default function Scanner({
       { id: "video" as Mode, label: "Local video", hint: "Decode & inspect frames on device" },
       {
         id: "platform" as Mode,
-        label: "YouTube / Twitch",
-        hint: "Analyse a video link, title & thumbnail",
+        label: "Video links",
+        hint: "YouTube · Twitch · TikTok",
       },
       { id: "link" as Mode, label: "Any link", hint: "Check a URL before you share it" },
       { id: "text" as Mode, label: "Caption & text", hint: "Caption, hashtags, transcript" },
@@ -557,7 +558,7 @@ export default function Scanner({
                 {running ? "Scanning…" : "Run offline scan"}
               </button>
               <p className="text-[11px] text-white/40">
-                Frames are sampled, the audio track is measured, then the policy classifier runs.
+                A few frames are sampled for basic image measurements, then local phrase patterns are checked. Audio is not analysed.
               </p>
             </div>
           </div>
@@ -568,7 +569,7 @@ export default function Scanner({
             <SectionHeading
               eyebrow="Video link scan"
               title="Scrutinise a YouTube, Twitch or TikTok video"
-              description="The link shape is parsed offline — platform, media type, video ID and channel. Optionally pull the public title and thumbnail and run them through the classifier too."
+              description="YouTube, Twitch and TikTok link formats are parsed locally. Optional public title/creator and thumbnail requests are attempted where the provider allows browser access; any returned text is checked with simple phrase patterns."
             />
             <div className="flex flex-col gap-3 sm:flex-row">
               <input
@@ -646,7 +647,7 @@ export default function Scanner({
                     Fetch video info online
                   </button>
                   <span className="text-[11px] text-white/40">
-                    One GET for public title + thumbnail. Nothing is uploaded.
+                    Sends this public link to its provider for metadata; never uploads your local video.
                   </span>
                 </div>
               </div>
@@ -794,8 +795,8 @@ export default function Scanner({
               return (
                 <p className="mt-3 rounded-xl border border-mint/25 bg-mint/8 p-3 text-[11px] leading-relaxed text-mint/90">
                   That looks like a {detected.platformLabel} {detected.kindLabel.toLowerCase()}. Use
-                  the <strong>YouTube / Twitch</strong> tab to also pull the video title and
-                  thumbnail.
+                  the <strong>Video links</strong> tab to parse its platform-specific details and
+                  optionally request public metadata.
                 </p>
               );
             })()}
@@ -811,7 +812,7 @@ export default function Scanner({
             <SectionHeading
               eyebrow="Text scan"
               title="Caption, hashtags and transcript"
-              description="Paste the text of your post (and a transcript if you have one) to check it against every rule in the offline corpus."
+              description="Paste a post or transcript to check for a small set of heuristic phrase patterns. This is not a complete policy review."
             />
             <TextFields
               caption={caption}
@@ -895,9 +896,9 @@ export default function Scanner({
 
 const PIPELINE_STEPS = [
   { id: "decode", label: "Decode", detail: "duration · resolution · aspect ratio" },
-  { id: "frames", label: "Sample frames", detail: "luminance · colour · edges · sharpness" },
-  { id: "audio", label: "Measure audio", detail: "peak · clipping · silence" },
-  { id: "classify", label: "Classify", detail: "policy lexicon + visual heuristics" },
+  { id: "frames", label: "Sample frames", detail: "basic average brightness only" },
+  { id: "audio", label: "Audio", detail: "not analysed" },
+  { id: "classify", label: "Check text", detail: "small phrase-pattern set" },
   { id: "verdict", label: "Verdict", detail: "remove · 18+ · FYF · label" },
 ];
 
@@ -988,10 +989,10 @@ function ScanPipeline({
         </p>
         <ul className="mt-2 grid gap-1.5 sm:grid-cols-2">
           {[
-            "Context and intent — news, irony, education or a threat?",
+            "Context and intent — reporting, fiction, satire or a direct threat?",
             "Whether anyone under 18 appears in a sensitive scene.",
-            "Whether you own the footage, music and trademarks you used.",
-            "Whether the AI label and commercial disclosure toggles are on.",
+            "Whether you have rights to the footage, music and marks used.",
+            "Whether a sponsorship or synthetic-media disclosure is needed.",
           ].map((item) => (
             <li key={item} className="flex gap-2 text-[12px] leading-relaxed text-white/55">
               <span className="mt-[6px] h-1 w-1 shrink-0 rounded-full bg-ember/70" />
@@ -1053,7 +1054,7 @@ function TextFields({
         onClick={() => setShowAdvanced(!showAdvanced)}
         className="text-[11px] font-medium text-white/45 transition hover:text-mint"
       >
-        {showAdvanced ? "Hide transcript" : "+ Add transcript (speech-to-text)"}
+        {showAdvanced ? "Hide transcript" : "+ Add transcript"}
       </button>
       {showAdvanced ? (
         <div>

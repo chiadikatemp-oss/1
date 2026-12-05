@@ -10,8 +10,8 @@ const fs = require("node:fs");
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-const VERDICT = "/Not Allowed|Age-Restricted|Not Eligible for FYF|Label Required|No Violations Detected/i";
-const VERDICT_NAMES = ["Not Allowed", "Age-Restricted", "Not Eligible for FYF", "Label Required", "No Violations Detected"];
+const VERDICT = "/Potential policy concern|Possible age restriction|Possible recommendation concern|Possible disclosure reminder|No local matches/i";
+const VERDICT_NAMES = ["Potential policy concern", "Possible age restriction", "Possible recommendation concern", "Possible disclosure reminder", "No local matches"];
 
 const HELPERS = `
   const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -66,7 +66,7 @@ const LINK_SCANS = `(async () => { ${HELPERS}
   steps.analyse = await press("Analyse link");
   steps.linkVerdict = await settled();
   steps.linkFinding = document.body.innerText.includes("Scam pattern");
-  steps.openVideoTab = await press("YouTube / Twitch");
+  steps.openVideoTab = await press("Video links");
   await clearFields();
   steps.typeVideoLink = await type("https://www.youtube.com/watch", "https://youtu.be/dQw4w9WgXcQ?t=90");
   steps.videoRecognised = document.body.innerText.includes("dQw4w9WgXcQ") && document.body.innerText.includes("https://www.youtube.com/watch?v=dQw4w9WgXcQ");
@@ -82,7 +82,7 @@ const NAVIGATION = `(async () => { ${HELPERS}
   steps.openHistory = await press("History");
   steps.savedScans = (document.body.innerText.match(/risk \\d+\\/100/g) || []).length;
   steps.openAbout = await press("About");
-  steps.aboutShown = document.body.innerText.includes("GuardModel");
+  steps.aboutShown = document.body.innerText.includes("Model card");
   return steps;
 })()`;
 
@@ -141,9 +141,9 @@ function start(window, outPath) {
       const nav = await run(NAVIGATION);
 
       const checks = {
-        textScan: String(text.steps.verdict).toLowerCase() === "not allowed" && text.steps.findingShown === true,
+        textScan: String(text.steps.verdict).toLowerCase() === "potential policy concern" && text.steps.findingShown === true,
         localStorage: text.steps.savedLocally === true,
-        linkScan: String(links.linkVerdict).toLowerCase() === "not allowed" && links.linkFinding === true,
+        linkScan: String(links.linkVerdict).toLowerCase() === "potential policy concern" && links.linkFinding === true,
         videoLink: links.videoRecognised === true && links.videoVerdict !== null,
         guidelines: nav.guidelineSections >= 8,
         history: nav.savedScans >= 3,
