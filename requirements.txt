@@ -1,5 +1,0 @@
-opencv-python-headless>=4.9
-Pillow>=10.0
-yt-dlp>=2025.1.15
-# Optional speech-to-text (install separately; requires a locally downloaded model folder):
-# faster-whisper>=1.1.0
